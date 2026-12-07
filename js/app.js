@@ -99,9 +99,9 @@ function editPeriodEntry(index) {
     const userData = appData.users[appData.currentUser];
     const entry = userData.health.entries[index];
 
-    document.getElementById('editPeriodEntryIndex').value = index;
-    document.getElementById('editStartDate').value = entry.startDate;
-    document.getElementById('editEndDate').value = entry.endDate;
+    document.getElementById('editPeriodEntryId').value = index;
+    document.getElementById('editPeriodStartDate').value = entry.startDate;
+    document.getElementById('editPeriodEndDate').value = entry.endDate;
 
     document.getElementById('editPeriodEntryModal').classList.add('active');
 }
@@ -110,9 +110,9 @@ function editPeriodEntry(index) {
  * Saves the edited period entry.
  */
 function saveEditPeriodEntry() {
-    const index = document.getElementById('editPeriodEntryIndex').value;
-    const startDate = document.getElementById('editStartDate').value;
-    const endDate = document.getElementById('editEndDate').value;
+    const index = document.getElementById('editPeriodEntryId').value;
+    const startDate = document.getElementById('editPeriodStartDate').value;
+    const endDate = document.getElementById('editPeriodEndDate').value;
     const userData = appData.users[appData.currentUser];
 
     // Basic validation
