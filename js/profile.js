@@ -69,6 +69,9 @@ export async function exportData() {
         tags: userData.tags,
         entries: userData.entries,
         goals: userData.goals,
+        study: userData.study || { sessions: [], progress: {}, settings: {} },
+        tasks: userData.tasks || [],
+        syllabus: userData.syllabus || null,
         exportDate: new Date().toISOString()
     };
     

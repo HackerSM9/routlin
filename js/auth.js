@@ -142,7 +142,10 @@ export async function signup() {
             tags: data.userData.tags || [],
             entries: data.userData.entries || {},
             goals: data.userData.goals || [],
-            health: data.userData.health || null
+            health: data.userData.health || null,
+            study: data.userData.study || { sessions: [], progress: {}, settings: {} },
+            tasks: data.userData.tasks || [],
+            syllabus: data.userData.syllabus || null
         };
         
         saveData();
@@ -205,7 +208,10 @@ export async function login() {
             tags: data.userData.tags || [],
             entries: data.userData.entries || {},
             goals: data.userData.goals || [],
-            health: data.userData.health || null
+            health: data.userData.health || null,
+            study: data.userData.study || { sessions: [], progress: {}, settings: {} },
+            tasks: data.userData.tasks || [],
+            syllabus: data.userData.syllabus || null
         };
         
         saveData();
