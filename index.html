@@ -52,22 +52,23 @@
     </script>
 
     <!-- PWA Meta -->
-    <link rel="manifest" href="/manifest.json">
+    <link rel="manifest" href="manifest.json">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Routlin">
+    <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 
     <!-- Start of Actual head tags -->
-    <link rel="icon" type="image/x-icon" href="https://hackersm9.github.io/routlin/images/fav.ico">
-    <title>Routlin - Routine Analysis</title>
+    <link rel="icon" type="image/x-icon" href="images/fav.ico">
+    <title>Routlin - JEE Study Tracker & Routine Analysis</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    <!-- Point to the local, newly merged style.css -->
-    <link rel="stylesheet" href="https://hackersm9.github.io/routlin/style.css">
-    <script type="module" src="https://hackersm9.github.io/routlin/js/app.js"></script>
+    <!-- Local styles & app entry (relative so the branch preview works too) -->
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="js/app.js"></script>
 </head>
 <body>
     <!-- Animated background for Auth pages (fixed position, behind everything) -->
@@ -166,10 +167,73 @@
             </div>
             <div id="tagsList"></div>
         </div>
-        
+
+        <div id="syllabusTab" class="tab-content content-area">
+            <h2 class="text-2xl font-bold mb-4">📚 JEE Syllabus</h2>
+
+            <div id="syllabusOverview"></div>
+
+            <div class="stats-card mb-4">
+                <h3 class="font-semibold mb-3">🎯 Target &amp; Settings</h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">JEE Main date</label>
+                        <input type="date" id="examDateMain">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">JEE Advanced date</label>
+                        <input type="date" id="examDateAdv">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Daily study goal (min)</label>
+                        <input type="number" id="dailyGoalMin" min="30" step="15">
+                    </div>
+                    <div class="flex items-end">
+                        <button class="btn btn-primary w-full" onclick="saveStudySettings()">Save</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stats-card mb-4">
+                <h3 class="font-semibold mb-3">🔎 Find a topic</h3>
+                <input type="text" id="syllabusSearch" class="w-full" placeholder="Search chapters, topics, sub-topics…" oninput="renderSyllabus()">
+                <div class="flex gap-2 mt-3 flex-wrap">
+                    <select id="syllabusSubjectFilter" onchange="renderSyllabus()" class="flex-1 min-w-[120px]"></select>
+                    <select id="syllabusClassFilter" onchange="renderSyllabus()" class="flex-1 min-w-[110px]">
+                        <option value="">Class 11 + 12</option>
+                        <option value="11">Class 11</option>
+                        <option value="12">Class 12</option>
+                    </select>
+                    <select id="syllabusStatusFilter" onchange="renderSyllabus()" class="flex-1 min-w-[120px]">
+                        <option value="">Any status</option>
+                        <option value="not-started">Not started</option>
+                        <option value="learning">Learning</option>
+                        <option value="practicing">Practicing</option>
+                        <option value="revising">Revising</option>
+                        <option value="mastered">Mastered</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="chapterList"></div>
+        </div>
+
+        <div id="tasksTab" class="tab-content content-area">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold">✅ Tasks &amp; Reminders</h2>
+                <button class="btn btn-primary" onclick="openAddTaskModal()">+ Add Task</button>
+            </div>
+
+            <div id="notifStatus" class="mb-4"></div>
+            <div id="tasksSummary" class="stats-card mb-4"></div>
+            <div id="tasksList"></div>
+        </div>
+
         <div id="statsTab" class="tab-content content-area">
             <h2 class="text-2xl font-bold mb-6">Statistics</h2>
-            
+
+            <div id="studyStatsSection"></div>
+
             <div class="mb-6">
                 <label class="block text-sm font-medium mb-2">Time Period</label>
                 <select id="statsPeriod" onchange="updateStats()" class="w-full">
@@ -301,6 +365,19 @@
                 </svg>
                 <span class="text-xs font-medium">Calendar</span>
             </div>
+            <div class="nav-item" onclick="switchTab('syllabus')">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                </svg>
+                <span class="text-xs font-medium">Syllabus</span>
+            </div>
+            <div class="nav-item" onclick="switchTab('tasks')">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                </svg>
+                <span class="text-xs font-medium">Tasks</span>
+                <span id="navTaskBadge" class="nav-badge" style="display:none;"></span>
+            </div>
             <div class="nav-item" onclick="switchTab('tags')">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
@@ -335,6 +412,14 @@
                 <h3 class="text-xl font-bold">Select Tags for <span id="selectedDate"></span></h3>
                 <button onclick="closeTagSelectionModal()" class="text-2xl">&times;</button>
             </div>
+            <div class="day-study-section mb-4">
+                <div class="flex justify-between items-center mb-2">
+                    <h4 class="font-semibold text-sm">📖 Study sessions</h4>
+                    <button onclick="openStudyModalForSelectedDate()" class="btn btn-secondary text-sm py-1 px-2">+ Log study</button>
+                </div>
+                <div id="dayStudyList"></div>
+            </div>
+            <h4 class="font-semibold text-sm mb-2">🏷️ Tags</h4>
             <div id="tagCheckboxList" class="mb-4"></div>
             <div class="flex gap-2">
                 <button onclick="saveTagSelection()" class="btn btn-primary flex-1">Save</button>
@@ -541,6 +626,124 @@
             <div class="flex gap-2">
                 <button onclick="saveEditPeriodEntry()" class="btn btn-primary flex-1">Save Changes</button>
                 <button onclick="closeEditPeriodEntry()" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="taskModal" class="modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold" id="taskModalTitle">Add Task</h3>
+                <button onclick="closeTaskModal()" class="text-2xl">&times;</button>
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium mb-1">Task title</label>
+                <input type="text" id="taskTitle" placeholder="e.g. Finish Kinematics PYQs" class="w-full">
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Subject</label>
+                    <select id="taskSubject" class="w-full"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Chapter</label>
+                    <select id="taskChapter" class="w-full"></select>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium mb-1">Due date &amp; time</label>
+                <input type="datetime-local" id="taskDue" class="w-full">
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Priority</label>
+                    <select id="taskPriority" class="w-full">
+                        <option value="high">High</option>
+                        <option value="med" selected>Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Repeat</label>
+                    <select id="taskRepeat" class="w-full">
+                        <option value="none">One-time</option>
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium mb-1">Notes (optional)</label>
+                <textarea id="taskNotes" rows="2" class="w-full" placeholder="Extra details…"></textarea>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="saveTask()" class="btn btn-primary flex-1">Save Task</button>
+                <button onclick="closeTaskModal()" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="studyModal" class="modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold">📖 Log Study Session</h3>
+                <button onclick="closeStudyModal()" class="text-2xl">&times;</button>
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium mb-1">Date</label>
+                <input type="date" id="studyDate" class="w-full">
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Subject</label>
+                    <select id="studySubject" class="w-full"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Chapter</label>
+                    <select id="studyChapter" class="w-full"></select>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium mb-1">Topic (optional)</label>
+                <select id="studyTopic" class="w-full"></select>
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium mb-1">Sub-topics studied</label>
+                <div id="studySubtopics" class="study-subtopic-list"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Minutes studied</label>
+                    <input type="number" id="studyMinutes" class="w-full" min="1" value="60">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Questions solved</label>
+                    <input type="number" id="studyQuestions" class="w-full" min="0" value="0">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Confidence</label>
+                    <select id="studyConfidence" class="w-full">
+                        <option value="1">1 – Very shaky</option>
+                        <option value="2">2 – Weak</option>
+                        <option value="3" selected>3 – Okay</option>
+                        <option value="4">4 – Good</option>
+                        <option value="5">5 – Rock solid</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Source</label>
+                    <select id="studySource" class="w-full"></select>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm font-medium mb-1">Note (optional)</label>
+                <input type="text" id="studyNote" class="w-full" placeholder="e.g. Revise friction on incline tomorrow">
+            </div>
+            <div class="flex gap-2">
+                <button onclick="saveStudySession()" class="btn btn-primary flex-1">Save Session</button>
+                <button onclick="closeStudyModal()" class="btn btn-secondary">Cancel</button>
             </div>
         </div>
     </div>

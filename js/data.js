@@ -22,7 +22,9 @@ export async function saveData() {
                         tags: userData.tags,
                         entries: userData.entries,
                         goals: userData.goals,
-                        health: userData.health || null
+                        health: userData.health || null,
+                        study: userData.study || { sessions: [], progress: {}, settings: {} },
+                        tasks: userData.tasks || []
                     }
                 })
             });
@@ -40,6 +42,16 @@ export function loadData() {
     if (savedData) {
         try {
             const parsed = JSON.parse(savedData);
+            // Migration: make sure newer data blocks exist for every user
+            if (parsed && parsed.users) {
+                Object.values(parsed.users).forEach(u => {
+                    if (!u.study) u.study = { sessions: [], progress: {}, settings: {} };
+                    if (!Array.isArray(u.study.sessions)) u.study.sessions = [];
+                    if (!u.study.progress) u.study.progress = {};
+                    if (!u.study.settings) u.study.settings = {};
+                    if (!Array.isArray(u.tasks)) u.tasks = [];
+                });
+            }
             setAppData(parsed);
             console.log('📦 Loaded data from localStorage');
         } catch (error) {

@@ -110,7 +110,47 @@ async function loadUserData(userId, db) {
       };
   }
   
-  return { tags, entries, goals, health };
+  // Load JEE study sessions (new tables — tolerate old databases)
+  let study = { sessions: [], progress: {}, settings: {} };
+  try {
+      const meta = await db.prepare(
+          'SELECT settings, progress FROM study_meta WHERE user_id = ?'
+      ).bind(userId).first();
+      if (meta) {
+          try { study.settings = JSON.parse(meta.settings || '{}'); } catch (e) {}
+          try { study.progress = JSON.parse(meta.progress || '{}'); } catch (e) {}
+      }
+
+      const studyResult = await db.prepare(
+          'SELECT session_id as id, date, subject_id as subjectId, chapter_id as chapterId, topic_id as topicId, sub_ids as subIds, minutes, questions, confidence, note, source, created_at as createdAt FROM study_sessions WHERE user_id = ? ORDER BY date ASC, created_at ASC'
+      ).bind(userId).all();
+
+      study.sessions = (studyResult.results || []).map(s => ({
+          ...s,
+          subIds: JSON.parse(s.subIds || '[]')
+      }));
+  } catch (e) {
+      console.warn('Study tables not available yet (run schema.sql migration):', e.message);
+  }
+
+  // Load JEE tasks / reminders (new tables — tolerate old databases)
+  let tasks = [];
+  try {
+      const tasksResult = await db.prepare(
+          'SELECT task_id as id, title, subject_id as subjectId, chapter_id as chapterId, due, priority, repeat, notes, done, created_at as createdAt, completed_at as completedAt, snooze_until as snoozeUntil FROM tasks WHERE user_id = ? ORDER BY created_at ASC'
+      ).bind(userId).all();
+
+      tasks = (tasksResult.results || []).map(t => ({
+          ...t,
+          done: !!t.done,
+          repeat: t.repeat || 'none',
+          snoozeUntil: t.snoozeUntil || null
+      }));
+  } catch (e) {
+      console.warn('Tasks table not available yet (run schema.sql migration):', e.message);
+  }
+
+  return { tags, entries, goals, health, study, tasks };
 }
 
 // ==================== SIGNUP ====================
@@ -440,9 +480,88 @@ async function handleSync(request, db) {
           }
       }
       
+      // SYNC STUDY SESSIONS (JEE tracker — new tables, tolerate old databases)
+      if (userData.study) {
+          try {
+              await db.prepare('DELETE FROM study_sessions WHERE user_id = ?').bind(userId).run();
+
+              const sessions = Array.isArray(userData.study.sessions) ? userData.study.sessions : [];
+              for (const s of sessions) {
+                  await db.prepare(
+                      'INSERT OR REPLACE INTO study_sessions (session_id, user_id, date, subject_id, chapter_id, topic_id, sub_ids, minutes, questions, confidence, note, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                  ).bind(
+                      s.id,
+                      userId,
+                      s.date || null,
+                      s.subjectId || null,
+                      s.chapterId || null,
+                      s.topicId || null,
+                      JSON.stringify(s.subIds || []),
+                      s.minutes || 0,
+                      s.questions || 0,
+                      s.confidence || 3,
+                      s.note || '',
+                      s.source || 'Other',
+                      s.createdAt || now
+                  ).run();
+              }
+
+              await db.prepare(
+                  'INSERT OR REPLACE INTO study_meta (user_id, settings, progress) VALUES (?, ?, ?)'
+              ).bind(
+                  userId,
+                  JSON.stringify(userData.study.settings || {}),
+                  JSON.stringify(userData.study.progress || {})
+              ).run();
+          } catch (e) {
+              console.warn('Study sync skipped (run schema.sql migration):', e.message);
+          }
+      }
+
+      // SYNC TASKS (JEE reminders — new tables, tolerate old databases)
+      if (userData.tasks && Array.isArray(userData.tasks)) {
+          try {
+              const existingTasks = await db.prepare(
+                  'SELECT task_id FROM tasks WHERE user_id = ?'
+              ).bind(userId).all();
+
+              const existingTaskIds = new Set((existingTasks.results || []).map(t => t.task_id));
+              const newTaskIds = new Set(userData.tasks.map(t => t.id));
+
+              for (const taskId of existingTaskIds) {
+                  if (!newTaskIds.has(taskId)) {
+                      await db.prepare('DELETE FROM tasks WHERE user_id = ? AND task_id = ?')
+                          .bind(userId, taskId).run();
+                  }
+              }
+
+              for (const t of userData.tasks) {
+                  await db.prepare(
+                      'INSERT OR REPLACE INTO tasks (task_id, user_id, title, subject_id, chapter_id, due, priority, repeat, notes, done, created_at, completed_at, snooze_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                  ).bind(
+                      t.id,
+                      userId,
+                      t.title,
+                      t.subjectId || null,
+                      t.chapterId || null,
+                      t.due || null,
+                      t.priority || 'med',
+                      t.repeat || 'none',
+                      t.notes || '',
+                      t.done ? 1 : 0,
+                      t.createdAt || now,
+                      t.completedAt || null,
+                      t.snoozeUntil || null
+                  ).run();
+              }
+          } catch (e) {
+              console.warn('Task sync skipped (run schema.sql migration):', e.message);
+          }
+      }
+
       return jsonResponse({
           success: true,
-          message: 'Data synced successfully (including health data)'
+          message: 'Data synced successfully (including health, study & tasks)'
       });
       
   } catch (error) {
@@ -517,8 +636,11 @@ async function handleDeleteAccount(request, db) {
           return errorResponse('User not found', 404);
       }
       
-      // Delete user (cascades to tags, entries, goals, sessions, health data)
+      // Delete user and all associated data
       await db.prepare('DELETE FROM users WHERE id = ?').bind(user.id).run();
+      try { await db.prepare('DELETE FROM study_sessions WHERE user_id = ?').bind(user.id).run(); } catch (e) {}
+      try { await db.prepare('DELETE FROM study_meta WHERE user_id = ?').bind(user.id).run(); } catch (e) {}
+      try { await db.prepare('DELETE FROM tasks WHERE user_id = ?').bind(user.id).run(); } catch (e) {}
       
       return jsonResponse({
           success: true,

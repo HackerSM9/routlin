@@ -8,6 +8,8 @@ import { appData, currentDate, setCurrentDate, selectedDateForModal, setSelected
 import { saveData } from './data.js';
 import { updateStats } from './stats.js';
 import { calculatePredictions } from './health.js';
+import { sessionsForDate, deleteSession, formatMinutes } from './study.js';
+import { getSubject, getChapter } from './syllabus.js';
 
 // Render calendar grid
 export function renderCalendar() {
@@ -124,6 +126,16 @@ export function renderCalendar() {
             }
             dayDiv.appendChild(dotsContainer);
         }
+
+        // Study minutes badge (JEE study tracking)
+        const daySessions = sessionsForDate(dateStr);
+        const dayMinutes = daySessions.reduce((n, s) => n + (s.minutes || 0), 0);
+        if (dayMinutes > 0) {
+            const minLabel = document.createElement('div');
+            minLabel.className = 'day-min-label';
+            minLabel.textContent = formatMinutes(dayMinutes);
+            dayDiv.appendChild(minLabel);
+        }
         
         if (!isFuture) {
             dayDiv.onclick = () => openTagSelectionModal(dateStr);
@@ -145,13 +157,17 @@ export function openTagSelectionModal(dateStr) {
     const userData = appData.users[appData.currentUser];
     const selectedTags = userData.entries[dateStr] || [];
     
-    document.getElementById('selectedDate').textContent = 
-        new Date(dateStr).toLocaleDateString('en-US', { 
-            weekday: 'short', 
-            year: 'numeric', 
-            month: 'short', 
-            day: 'numeric' 
+    const selectedDateEl = document.getElementById('selectedDate');
+    selectedDateEl.textContent =
+        new Date(dateStr).toLocaleDateString('en-US', {
+            weekday: 'short',
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
         });
+    selectedDateEl.dataset.date = dateStr;
+
+    renderDayStudyList();
     
     const tagCheckboxList = document.getElementById('tagCheckboxList');
     tagCheckboxList.innerHTML = '';
@@ -222,4 +238,56 @@ export function saveTagSelection() {
     closeTagSelectionModal();
     renderCalendar();
     updateStats();
+}
+
+// Render the "study sessions" section inside the day modal
+export function renderDayStudyList() {
+    const box = document.getElementById('dayStudyList');
+    if (!box) return;
+    const dateStr = selectedDateForModal;
+    if (!dateStr) { box.innerHTML = ''; return; }
+    const sessions = sessionsForDate(dateStr);
+    const totalMin = sessions.reduce((n, s) => n + (s.minutes || 0), 0);
+
+    if (sessions.length === 0) {
+        box.innerHTML = '<p class="text-sm text-gray-500">No study logged for this day yet.</p>';
+        return;
+    }
+
+    box.innerHTML = `
+        <div class="text-xs text-gray-500 mb-2">Total: <strong>${formatMinutes(totalMin)}</strong> • ${sessions.length} session${sessions.length === 1 ? '' : 's'}</div>
+        ${sessions.map(s => {
+            const subject = s.subjectId ? getSubject(s.subjectId) : null;
+            const chapter = s.chapterId ? getChapter(s.chapterId) : null;
+            return `
+                <div class="day-session-row">
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            ${subject ? `<span class="task-chip" style="background:${subject.color}20;color:${subject.color}">${subject.icon} ${subject.short}</span>` : ''}
+                            <span class="font-semibold text-sm">${formatMinutes(s.minutes)}</span>
+                            ${s.questions ? `<span class="text-xs text-gray-500">• ${s.questions} Q</span>` : ''}
+                            <span class="text-xs text-gray-400">conf ${s.confidence}/5</span>
+                        </div>
+                        ${chapter ? `<div class="text-xs text-gray-500 truncate">${chapter.name}</div>` : ''}
+                        ${s.note ? `<div class="text-xs text-gray-500 italic truncate">${escapeHtml(s.note)}</div>` : ''}
+                    </div>
+                    <button class="task-action delete day-session-delete" data-session="${s.id}">🗑</button>
+                </div>
+            `;
+        }).join('')}
+    `;
+
+    box.querySelectorAll('.day-session-delete').forEach(btn => {
+        btn.onclick = () => {
+            deleteSession(btn.dataset.session);
+            renderCalendar();
+            renderDayStudyList();
+            if (window.renderSyllabus) window.renderSyllabus();
+            if (window.updateStats) window.updateStats();
+        };
+    });
+}
+
+function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
