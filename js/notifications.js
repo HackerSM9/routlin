@@ -65,6 +65,10 @@ function bindListeners() {
     window.addEventListener('routlin:task-cancelled', (e) => {
         cancelWithServiceWorker(e.detail.id);
     });
+    // Any task change refreshes the in-app pill + nav badge immediately
+    window.addEventListener('routlin:tasks-updated', () => {
+        checkDueTasks();
+    });
 
     // Actions performed inside the notification (service worker)
     if ('serviceWorker' in navigator) {

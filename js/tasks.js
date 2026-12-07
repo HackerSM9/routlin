@@ -45,6 +45,7 @@ export function addTask({ title, subjectId, chapterId, due, priority, repeat, no
     currentTasks().push(task);
     saveData();
     notifyTaskScheduled(task);
+    emitTasksUpdated();
     return task;
 }
 
@@ -54,6 +55,7 @@ export function updateTask(id, patch) {
     Object.assign(task, patch);
     saveData();
     notifyTaskScheduled(task);
+    emitTasksUpdated();
     return task;
 }
 
@@ -66,6 +68,7 @@ export async function deleteTask(id) {
     notifyTaskCancelled(id);
     saveData();
     renderTasks();
+    emitTasksUpdated();
 }
 
 export function completeTask(id) {
@@ -76,6 +79,7 @@ export function completeTask(id) {
     notifyTaskCancelled(id);
     saveData();
     renderTasks();
+    emitTasksUpdated();
 }
 
 export function uncompleteTask(id) {
@@ -86,6 +90,7 @@ export function uncompleteTask(id) {
     saveData();
     notifyTaskScheduled(task);
     renderTasks();
+    emitTasksUpdated();
 }
 
 export function snoozeTask(id, minutes) {
@@ -95,6 +100,7 @@ export function snoozeTask(id, minutes) {
     saveData();
     notifyTaskScheduled(task);
     renderTasks();
+    emitTasksUpdated();
 }
 
 // Repeating tasks: when a repeating task is completed, spawn the next occurrence
@@ -131,6 +137,11 @@ export function notifyTaskScheduled(task) {
 
 export function notifyTaskCancelled(taskId) {
     window.dispatchEvent(new CustomEvent('routlin:task-cancelled', { detail: { id: taskId } }));
+}
+
+// Let other modules (nav badge, reminder pill, task list) react to task changes
+export function emitTasksUpdated() {
+    window.dispatchEvent(new CustomEvent('routlin:tasks-updated'));
 }
 
 // ---- queries ------------------------------------------------------------

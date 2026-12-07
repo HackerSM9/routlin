@@ -14,7 +14,7 @@ import { openAddGoalModal, closeAddGoalModal, saveGoal, updateGoals, deleteGoal 
 import { changePassword, toggleDarkMode, exportData } from './profile.js';
 import { initHealthData, renderHealthTab, openHealthSetup, closeHealthSetup, saveHealthSetup, openLogPeriodModal, closeLogPeriodModal, logPeriod, openEditHealthSettings, closeEditHealthSettings, saveHealthSettings, deletePeriodEntry } from './health.js';
 import { initNotifications, enableNotifications, renderNotifStatus, checkDueTasks, handleNotificationQueryParams, notificationStatus } from './notifications.js';
-import { renderTasks, openAddTaskModal, openEditTaskModal, closeTaskModal, saveTask } from './tasks.js';
+import { renderTasks, openAddTaskModal, openEditTaskModal, closeTaskModal, saveTask, completeTaskWithRepeat, completeTask, snoozeTask } from './tasks.js';
 import { ensureStudy } from './study.js';
 import { renderSyllabus, renderSyllabusOverview, renderChapterList, toggleChapter, expandAllSubtopics, cycleSubtopicStatus, openStudyModal, openStudyModalForSelectedDate, closeStudyModal, saveStudySession, saveStudySettings, loadStudySettings, renderStudyStats, initSyllabusFilters, updateNavBadge } from './syllabusUI.js';
 import { vibrateLogin, vibrateTabChange } from './haptics.js';
@@ -70,6 +70,9 @@ window.openAddTaskModal = openAddTaskModal;
 window.openEditTaskModal = openEditTaskModal;
 window.closeTaskModal = closeTaskModal;
 window.saveTask = saveTask;
+window.completeTaskWithRepeat = completeTaskWithRepeat;
+window.completeTask = completeTask;
+window.snoozeTask = snoozeTask;
 window.renderSyllabus = renderSyllabus;
 window.renderSyllabusOverview = renderSyllabusOverview;
 window.renderChapterList = renderChapterList;
