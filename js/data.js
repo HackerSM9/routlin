@@ -24,7 +24,8 @@ export async function saveData() {
                         goals: userData.goals,
                         health: userData.health || null,
                         study: userData.study || { sessions: [], progress: {}, settings: {} },
-                        tasks: userData.tasks || []
+                        tasks: userData.tasks || [],
+                        syllabus: userData.syllabus || null
                     }
                 })
             });
@@ -50,6 +51,7 @@ export function loadData() {
                     if (!u.study.progress) u.study.progress = {};
                     if (!u.study.settings) u.study.settings = {};
                     if (!Array.isArray(u.tasks)) u.tasks = [];
+                    if (!u.syllabus) u.syllabus = null;
                 });
             }
             setAppData(parsed);

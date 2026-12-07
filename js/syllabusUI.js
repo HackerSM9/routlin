@@ -6,15 +6,23 @@
 
 import { appData } from './config.js';
 import { saveData } from './data.js';
-import { SUBJECTS, CHAPTERS, SYLLABUS, getChapters, getChapter, getSubject, searchSyllabus, groupByChapter, ADV_PRIORITY, TOTAL_SUBTOPICS } from './syllabus.js';
+import { SUBJECTS } from './syllabus.js';
+import { getAllChapters, getChapters, getChapter, getTopic, getSubtopic, getSubject, searchSyllabus, groupByChapter, ADV_PRIORITY, totalSubtopics } from './syllabusUser.js';
 import {
     STATUS, SOURCES, ensureStudy, currentStudy, effectiveStatus, getProgress,
     setManualStatus, logSession, formatMinutes, coverage, subjectStats,
-    chapterProgress, dailyMinutes, studySummary, forecast, recommendedNext, todayStr
+    chapterProgress, dailyMinutes, studySummary, forecast, recommendedNext, todayStr,
+    markChapterMastered, markTopicMastered
 } from './study.js';
-import { renderCalendar, renderDayStudyList } from './calendar.js';
+import { renderCalendar, renderDayStudyList, closeDayModal } from './calendar.js';
 import { updateStats } from './stats.js';
-import { customAlert } from './modals.js';
+import { customAlert, customConfirm } from './modals.js';
+import {
+    addChapter, updateChapter, deleteChapter,
+    addTopic, updateTopic, deleteTopic,
+    addSubtopic, updateSubtopic, deleteSubtopic,
+    resetSyllabus, isCustomChapter
+} from './syllabusUser.js';
 
 // ---- overview -----------------------------------------------------------
 
@@ -49,7 +57,7 @@ export function renderSyllabusOverview() {
         <div class="stats-card mb-4">
             <div class="flex justify-between items-center mb-2">
                 <h3 class="font-semibold">📈 Syllabus coverage</h3>
-                <span class="text-xs text-gray-500">${cov.done}/${TOTAL_SUBTOPICS} sub-topics touched</span>
+                <span class="text-xs text-gray-500">${cov.done}/${totalSubtopics()} sub-topics touched</span>
             </div>
             <div class="progress-bar mb-1" style="height:16px;">
                 <div class="progress-fill" style="width:${cov.pct}%; background: linear-gradient(90deg,#6366f1,#a855f7);"></div>
@@ -124,7 +132,7 @@ export function renderChapterList() {
         return;
     }
 
-    const chapters = CHAPTERS.filter(c =>
+    const chapters = getAllChapters().filter(c =>
         (!subjectFilter || c.subjectId === subjectFilter) &&
         (!classFilter || String(c.class) === classFilter)
     );
@@ -147,7 +155,8 @@ export function renderChapterList() {
         const subject = getSubject(g.subjectId);
         const header = document.createElement('div');
         header.className = 'syllabus-group-header';
-        header.innerHTML = `<span class="subject-pill" style="background:${subject.color}">${subject.icon} ${subject.name}</span><span class="text-gray-500 text-sm font-medium">Class ${g.class}</span>`;
+        header.innerHTML = `<span class="subject-pill" style="background:${subject.color}">${subject.icon} ${subject.name}</span><span class="text-gray-500 text-sm font-medium">Class ${g.class}</span>
+            ${editMode ? `<button class="btn btn-secondary text-xs py-1 px-2 ml-auto" onclick="openSyllabusEdit({mode:'add-chapter', subjectId:'${g.subjectId}', classNo:${g.class}})">＋ Add chapter</button>` : ''}`;
         listEl.appendChild(header);
         g.chapters.forEach(chapter => listEl.appendChild(chapterCard(chapter, { statusFilter })));
     });
@@ -177,11 +186,18 @@ function chapterCard(chapter, { statusFilter = '', highlightSubs = null, search 
         <div class="chapter-head" onclick="toggleChapter('${chapter.id}')">
             <div class="flex justify-between items-start gap-2">
                 <div class="min-w-0">
-                    <div class="text-xs text-gray-500 mb-1">Class ${chapter.class} • Chapter ${chapter.index}</div>
+                    <div class="text-xs text-gray-500 mb-1">Class ${chapter.class} • ${chapter.custom ? 'Custom chapter' : 'Chapter ' + chapter.index}</div>
                     <div class="font-semibold text-base leading-snug">${escapeHtml(chapter.name)}</div>
                 </div>
                 <div class="chapter-chevron">▾</div>
             </div>
+            ${editMode ? `
+            <div class="chapter-edit-bar" onclick="event.stopPropagation()">
+                <button class="mini-action" onclick="openSyllabusEdit({mode:'edit-chapter', chapterId:'${chapter.id}'})">✏️ Rename</button>
+                <button class="mini-action" onclick="openSyllabusEdit({mode:'add-topic', chapterId:'${chapter.id}'})">＋ Topic</button>
+                <button class="mini-action" onclick="markChapterDone('${chapter.id}')" title="Mark every sub-topic as mastered">✓ Done</button>
+                <button class="mini-action danger" onclick="deleteChapterNode('${chapter.id}')" title="Delete this chapter">🗑</button>
+            </div>` : ''}
             <div class="flex gap-2 mt-2 flex-wrap">
                 <span class="chapter-badge">⚖️ ${chapter.weight}%</span>
                 <span class="chapter-badge">${ADV_PRIORITY[chapter.adv] || ''}</span>
@@ -201,7 +217,16 @@ function chapterCard(chapter, { statusFilter = '', highlightSubs = null, search 
             </div>
             ${chapter.topics.map(t => `
                 <div class="topic-block">
-                    <div class="topic-name">${escapeHtml(t.name)}</div>
+                    <div class="topic-name">
+                        <span>${escapeHtml(t.name)}</span>
+                        ${editMode ? `
+                        <span class="topic-actions" onclick="event.stopPropagation()">
+                            <button class="mini-action" onclick="openSyllabusEdit({mode:'edit-topic', topicId:'${t.id}'})">✏️</button>
+                            <button class="mini-action" onclick="openSyllabusEdit({mode:'add-subtopic', topicId:'${t.id}'})">＋ Sub</button>
+                            <button class="mini-action" onclick="markTopicDone('${t.id}')" title="Mark every sub-topic as mastered">✓</button>
+                            <button class="mini-action danger" onclick="deleteTopicNode('${t.id}')" title="Delete this topic">🗑</button>
+                        </span>` : ''}
+                    </div>
                     ${t.subs.map(sub => subRow(sub, highlightSubs, search)).join('')}
                 </div>
             `).join('')}
@@ -230,6 +255,10 @@ function subRow(sub, highlightSubs, search) {
             <button class="status-dot-btn" style="background:${STATUS[status].color}" title="${STATUS[status].label} — click to change"></button>
             <span class="sub-name">${nameHtml}</span>
             ${p.min ? `<span class="sub-min">${formatMinutes(p.min)}</span>` : ''}
+            ${editMode ? `
+                <button class="sub-edit-btn" onclick="openSyllabusEdit({mode:'edit-subtopic', subtopicId:'${sub.id}'})" title="Rename sub-topic">✏️</button>
+                <button class="sub-edit-btn danger" onclick="deleteSubtopicNode('${sub.id}')" title="Delete sub-topic">🗑</button>
+            ` : ''}
             <button class="sub-log-btn" title="Log study for this sub-topic">＋</button>
         </div>
     `;
@@ -295,7 +324,7 @@ export function openStudyModal(preset = {}) {
 
 export function openStudyModalForSelectedDate() {
     const date = document.getElementById('selectedDate').dataset.date;
-    closeTagSelectionModal();
+    closeDayModal();
     openStudyModal({ date });
 }
 
@@ -503,4 +532,209 @@ export function initSyllabusFilters() {
         sel.appendChild(opt);
     });
     sel.dataset.ready = '1';
+}
+
+
+// ========================================
+// SYLLABUS EDITOR
+// ========================================
+
+let editMode = false;
+let editContext = null;
+
+export function isEditMode() { return editMode; }
+
+export function toggleEditMode() {
+    editMode = !editMode;
+    const btn = document.getElementById('editSyllabusBtn');
+    if (btn) {
+        btn.textContent = editMode ? '✓ Done editing' : '✏️ Edit syllabus';
+        btn.className = editMode ? 'btn btn-primary' : 'btn btn-secondary';
+    }
+    const banner = document.getElementById('editModeBanner');
+    if (banner) banner.style.display = editMode ? 'block' : 'none';
+    renderSyllabus();
+}
+
+export function openSyllabusEdit(ctx) {
+    editContext = { ...ctx };
+    const modal = document.getElementById('syllabusEditModal');
+    const titleEl = document.getElementById('syllabusEditTitle');
+    const nameRow = document.getElementById('syllabusEditNameRow');
+    const nameInput = document.getElementById('syllabusEditName');
+    const meta = document.getElementById('syllabusEditMeta');
+    const nameLabel = document.getElementById('syllabusEditNameLabel');
+
+    meta.style.display = 'none';
+    nameRow.style.display = 'block';
+
+    switch (ctx.mode) {
+        case 'add-chapter':
+            titleEl.textContent = '＋ Add chapter';
+            nameLabel.textContent = 'Chapter name';
+            nameInput.value = '';
+            meta.style.display = 'grid';
+            document.getElementById('syllabusEditWeight').value = '2';
+            document.getElementById('syllabusEditAdv').value = 'med';
+            break;
+        case 'edit-chapter': {
+            const chapter = getChapter(ctx.chapterId);
+            titleEl.textContent = '✏️ Edit chapter';
+            nameLabel.textContent = 'Chapter name';
+            nameInput.value = chapter ? chapter.name : '';
+            meta.style.display = 'grid';
+            document.getElementById('syllabusEditWeight').value = chapter ? chapter.weight : 0;
+            document.getElementById('syllabusEditAdv').value = chapter ? chapter.adv : 'med';
+            break;
+        }
+        case 'add-topic':
+            titleEl.textContent = '＋ Add topic';
+            nameLabel.textContent = 'Topic name';
+            nameInput.value = '';
+            break;
+        case 'edit-topic': {
+            const topic = getTopic(ctx.topicId);
+            titleEl.textContent = '✏️ Edit topic';
+            nameLabel.textContent = 'Topic name';
+            nameInput.value = topic ? topic.name : '';
+            break;
+        }
+        case 'add-subtopic':
+            titleEl.textContent = '＋ Add sub-topic';
+            nameLabel.textContent = 'Sub-topic name';
+            nameInput.value = '';
+            break;
+        case 'edit-subtopic': {
+            const sub = getSubtopic(ctx.subtopicId);
+            titleEl.textContent = '✏️ Edit sub-topic';
+            nameLabel.textContent = 'Sub-topic name';
+            nameInput.value = sub ? sub.name : '';
+            break;
+        }
+    }
+
+    modal.classList.add('active');
+    setTimeout(() => nameInput.focus(), 50);
+}
+
+export function closeSyllabusEditModal() {
+    document.getElementById('syllabusEditModal').classList.remove('active');
+    editContext = null;
+}
+
+export function saveSyllabusEdit() {
+    if (!editContext) return;
+    const name = document.getElementById('syllabusEditName').value.trim();
+    if (!name) { customAlert('Please enter a name.', 'Name Required'); return; }
+    const ctx = editContext;
+
+    switch (ctx.mode) {
+        case 'add-chapter':
+            addChapter({
+                subjectId: ctx.subjectId,
+                class: ctx.classNo,
+                name,
+                weight: parseFloat(document.getElementById('syllabusEditWeight').value),
+                adv: document.getElementById('syllabusEditAdv').value
+            });
+            break;
+        case 'edit-chapter':
+            updateChapter(ctx.chapterId, {
+                name,
+                weight: parseFloat(document.getElementById('syllabusEditWeight').value),
+                adv: document.getElementById('syllabusEditAdv').value
+            });
+            break;
+        case 'add-topic':
+            addTopic(ctx.chapterId, name);
+            break;
+        case 'edit-topic':
+            updateTopic(ctx.topicId, name);
+            break;
+        case 'add-subtopic':
+            addSubtopic(ctx.topicId, name);
+            break;
+        case 'edit-subtopic':
+            updateSubtopic(ctx.subtopicId, name);
+            break;
+    }
+
+    closeSyllabusEditModal();
+    renderSyllabus();
+    renderStudyStats();
+    updateNavBadge();
+}
+
+export async function deleteChapterNode(chapterId) {
+    const chapter = getChapter(chapterId);
+    if (!chapter) return;
+    const count = chapter.subtopicCount;
+    const ok = await customConfirm(
+        `Delete the chapter "<b>${escapeHtml(chapter.name)}</b>"?<br><br>Its <b>${count}</b> sub-topic(s) will be removed from your syllabus and its study progress will stop being counted. You can re-add chapters from the default syllabus only by resetting.`,
+        'Delete Chapter'
+    );
+    if (!ok) return;
+    deleteChapter(chapterId);
+    renderSyllabus();
+    renderStudyStats();
+    updateNavBadge();
+}
+
+export async function deleteTopicNode(topicId) {
+    const topic = getTopic(topicId);
+    if (!topic) return;
+    const ok = await customConfirm(`Delete the topic "<b>${escapeHtml(topic.name)}</b>" and its ${topic.subs.length} sub-topic(s)?`, 'Delete Topic');
+    if (!ok) return;
+    deleteTopic(topicId);
+    renderSyllabus();
+    renderStudyStats();
+    updateNavBadge();
+}
+
+export async function deleteSubtopicNode(subtopicId) {
+    const sub = getSubtopic(subtopicId);
+    if (!sub) return;
+    const ok = await customConfirm(`Delete the sub-topic "<b>${escapeHtml(sub.name)}</b>"?`, 'Delete Sub-topic');
+    if (!ok) return;
+    deleteSubtopic(subtopicId);
+    renderSyllabus();
+    renderStudyStats();
+    updateNavBadge();
+}
+
+export async function markChapterDone(chapterId) {
+    const chapter = getChapter(chapterId);
+    if (!chapter) return;
+    const ok = await customConfirm(
+        `Mark all <b>${chapter.subtopicCount}</b> sub-topics of "<b>${escapeHtml(chapter.name)}</b>" as <b>Mastered</b>?<br><br>You can undo this by tapping any status dot.`,
+        'Mark Chapter as Done'
+    );
+    if (!ok) return;
+    markChapterMastered(chapterId);
+    renderSyllabus();
+    renderStudyStats();
+    updateNavBadge();
+}
+
+export async function markTopicDone(topicId) {
+    const topic = getTopic(topicId);
+    if (!topic) return;
+    const ok = await customConfirm(`Mark all <b>${topic.subs.length}</b> sub-topics of "<b>${escapeHtml(topic.name)}</b>" as <b>Mastered</b>?`, 'Mark Topic as Done');
+    if (!ok) return;
+    markTopicMastered(topicId);
+    renderSyllabus();
+    renderStudyStats();
+    updateNavBadge();
+}
+
+export async function resetSyllabusDefault() {
+    const ok = await customConfirm(
+        'Reset your syllabus to the default JEE syllabus?<br><br>All custom chapters/topics/sub-topics and all renames/deletions will be removed. Your <b>study progress and sessions are kept</b>.',
+        'Reset Syllabus'
+    );
+    if (!ok) return;
+    resetSyllabus();
+    renderSyllabus();
+    renderStudyStats();
+    updateNavBadge();
 }

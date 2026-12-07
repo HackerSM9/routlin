@@ -98,6 +98,13 @@ CREATE TABLE IF NOT EXISTS study_meta (
   progress TEXT           -- JSON: per-sub-topic progress + manual status
 );
 
+-- ---------- user's editable syllabus (new) ----------
+
+CREATE TABLE IF NOT EXISTS user_syllabus (
+  user_id INTEGER PRIMARY KEY,
+  syllabus TEXT           -- JSON: chapters/topics/sub-topics edits
+);
+
 -- ---------- JEE task reminders (new) ----------
 
 CREATE TABLE IF NOT EXISTS tasks (

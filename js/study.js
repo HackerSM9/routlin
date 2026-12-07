@@ -6,7 +6,8 @@
 
 import { appData } from './config.js';
 import { saveData } from './data.js';
-import { SUBJECTS, SUBTOPICS, CHAPTERS, TOTAL_SUBTOPICS, getSubject, getChapter } from './syllabus.js';
+import { SUBJECTS } from './syllabus.js';
+import { getAllChapters, getAllSubtopics, totalSubtopics, getChapter, getTopic } from './syllabusUser.js';
 
 export const STATUS = {
     'not-started': { label: 'Not started', color: '#9ca3af', order: 0 },
@@ -160,20 +161,23 @@ export function coverage() {
     const counts = { 'not-started': 0, 'learning': 0, 'practicing': 0, 'revising': 0, 'mastered': 0 };
     let weightedMastered = 0;
     let weightedTotal = 0;
-    SUBTOPICS.forEach(sub => {
+    const subs = getAllSubtopics();
+    subs.forEach(sub => {
         const status = effectiveStatus(sub.id);
         counts[status] = (counts[status] || 0) + 1;
-        const w = getChapter(sub.chapterId).weight;
+        const chapter = getChapter(sub.chapterId);
+        const w = chapter ? chapter.weight : 0;
         weightedTotal += w;
         if (status === 'mastered') weightedMastered += w;
     });
+    const total = subs.length;
     const done = counts.learning + counts.practicing + counts.revising + counts.mastered;
     return {
         ...counts,
         done,
-        total: TOTAL_SUBTOPICS,
-        pct: TOTAL_SUBTOPICS ? (done / TOTAL_SUBTOPICS) * 100 : 0,
-        masteredPct: TOTAL_SUBTOPICS ? (counts.mastered / TOTAL_SUBTOPICS) * 100 : 0,
+        total,
+        pct: total ? (done / total) * 100 : 0,
+        masteredPct: total ? (counts.mastered / total) * 100 : 0,
         weightedPct: weightedTotal ? (weightedMastered / weightedTotal) * 100 : 0
     };
 }
@@ -195,14 +199,16 @@ export function subjectStats() {
         sess.subIds.forEach(id => row.touched.add(id));
     });
 
-    SUBTOPICS.forEach(sub => {
+    getAllSubtopics().forEach(sub => {
         const row = bySubject[sub.subjectId];
         if (!row) return;
+        const chapter = getChapter(sub.chapterId);
+        const w = chapter ? chapter.weight : 0;
         row.total += 1;
-        row.weight += getChapter(sub.chapterId).weight;
+        row.weight += w;
         if (effectiveStatus(sub.id) === 'mastered') {
             row.mastered += 1;
-            row.masteredWeight += getChapter(sub.chapterId).weight;
+            row.masteredWeight += w;
         }
     });
 
@@ -298,9 +304,10 @@ export function forecast() {
     const avg = dailyAverage(null, 14);              // minutes/day
     const cov = coverage();
     const remainingSubs = cov.total - cov.done;
-    const touched = SUBTOPICS.filter(s => (getProgress(s.id).sessions || 0) > 0).length;
+    const allSubs = getAllSubtopics();
+    const touched = allSubs.filter(s => (getProgress(s.id).sessions || 0) > 0).length;
     // estimated minutes needed per untouched subtopic (heuristic)
-    const perSubMin = touched ? (SUBTOPICS.reduce((n, s) => n + (getProgress(s.id).min || 0), 0) / touched) : 75;
+    const perSubMin = touched ? (allSubs.reduce((n, s) => n + (getProgress(s.id).min || 0), 0) / touched) : 75;
     const remainingMin = remainingSubs * perSubMin;
     const daysNeeded = avg > 0 ? remainingMin / avg : null;
     const completionDate = daysNeeded === null ? null : new Date(Date.now() + daysNeeded * 86400000);
@@ -319,7 +326,7 @@ export function forecast() {
 export function recommendedNext(limit = 6) {
     const st = currentStudy();
     const rows = [];
-    for (const c of CHAPTERS) {
+    for (const c of getAllChapters()) {
         if (c.adv !== 'high') continue;
         c.topics.forEach(t => t.subs.forEach(sub => {
             const status = effectiveStatus(sub.id);
@@ -357,4 +364,40 @@ export function studySummary() {
         goalMin: st.settings.dailyGoalMin || 240,
         goalPct: st.settings.dailyGoalMin ? Math.min(100, (sessions.filter(s => s.date === today).reduce((n, s) => n + s.minutes, 0) / st.settings.dailyGoalMin) * 100) : 0
     };
+}
+
+// ---- bulk status helpers (mark a whole portion as finished) -------------
+
+export function markChapterMastered(chapterId) {
+    const chapter = getChapter(chapterId);
+    if (!chapter) return 0;
+    let n = 0;
+    chapter.topics.forEach(t => t.subs.forEach(sub => {
+        const p = currentStudy().progress[sub.id] || (currentStudy().progress[sub.id] = { min: 0, q: 0, sessions: 0, conf: 0, manual: null, lastDate: null });
+        p.manual = 'mastered';
+        p.sessions = Math.max(p.sessions || 0, 1);
+        p.min = Math.max(p.min || 0, 150);
+        p.q = Math.max(p.q || 0, 40);
+        p.lastDate = todayStr();
+        n += 1;
+    }));
+    saveData();
+    return n;
+}
+
+export function markTopicMastered(topicId) {
+    const topic = getTopic(topicId);
+    if (!topic) return 0;
+    let n = 0;
+    topic.subs.forEach(sub => {
+        const p = currentStudy().progress[sub.id] || (currentStudy().progress[sub.id] = { min: 0, q: 0, sessions: 0, conf: 0, manual: null, lastDate: null });
+        p.manual = 'mastered';
+        p.sessions = Math.max(p.sessions || 0, 1);
+        p.min = Math.max(p.min || 0, 150);
+        p.q = Math.max(p.q || 0, 40);
+        p.lastDate = todayStr();
+        n += 1;
+    });
+    saveData();
+    return n;
 }

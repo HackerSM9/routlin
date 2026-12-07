@@ -150,7 +150,20 @@ async function loadUserData(userId, db) {
       console.warn('Tasks table not available yet (run schema.sql migration):', e.message);
   }
 
-  return { tags, entries, goals, health, study, tasks };
+  // Load user's editable syllabus (new table — tolerate old databases)
+  let syllabus = null;
+  try {
+      const syl = await db.prepare(
+          'SELECT syllabus FROM user_syllabus WHERE user_id = ?'
+      ).bind(userId).first();
+      if (syl && syl.syllabus) {
+          try { syllabus = JSON.parse(syl.syllabus); } catch (e) {}
+      }
+  } catch (e) {
+      console.warn('user_syllabus table not available yet (run schema.sql migration):', e.message);
+  }
+
+  return { tags, entries, goals, health, study, tasks, syllabus };
 }
 
 // ==================== SIGNUP ====================
@@ -559,9 +572,20 @@ async function handleSync(request, db) {
           }
       }
 
+      // SYNC USER SYLLABUS (editable chapters/topics/sub-topics)
+      if (userData.syllabus) {
+          try {
+              await db.prepare(
+                  'INSERT OR REPLACE INTO user_syllabus (user_id, syllabus) VALUES (?, ?)'
+              ).bind(userId, JSON.stringify(userData.syllabus)).run();
+          } catch (e) {
+              console.warn('Syllabus sync skipped (run schema.sql migration):', e.message);
+          }
+      }
+
       return jsonResponse({
           success: true,
-          message: 'Data synced successfully (including health, study & tasks)'
+          message: 'Data synced successfully (including health, study, tasks & syllabus)'
       });
       
   } catch (error) {
@@ -641,6 +665,7 @@ async function handleDeleteAccount(request, db) {
       try { await db.prepare('DELETE FROM study_sessions WHERE user_id = ?').bind(user.id).run(); } catch (e) {}
       try { await db.prepare('DELETE FROM study_meta WHERE user_id = ?').bind(user.id).run(); } catch (e) {}
       try { await db.prepare('DELETE FROM tasks WHERE user_id = ?').bind(user.id).run(); } catch (e) {}
+      try { await db.prepare('DELETE FROM user_syllabus WHERE user_id = ?').bind(user.id).run(); } catch (e) {}
       
       return jsonResponse({
           success: true,

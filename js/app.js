@@ -7,16 +7,22 @@ import { appData, setAppData } from './config.js';
 import { togglePassword } from './utils.js';
 import { loadData, saveData } from './data.js';
 import { toggleAuthForm, signup, login, logout, deleteAccount, initAuthListeners } from './auth.js';
-import { renderCalendar, changeMonth, openTagSelectionModal, closeTagSelectionModal, saveTagSelection } from './calendar.js';
-import { renderTags, openAddTagModal, closeAddTagModal, saveNewTag, openEditTagModal, closeEditTagModal, saveEditTag, deleteTag, tryCustomColor } from './tags.js';
-import { updateStats, setTrendPeriod, tryPremiumFeature } from './stats.js';
-import { openAddGoalModal, closeAddGoalModal, saveGoal, updateGoals, deleteGoal } from './goals.js';
+import { renderCalendar, changeMonth, openDayModal, closeDayModal } from './calendar.js';
+import { updateStats, setTrendPeriod } from './stats.js';
 import { changePassword, toggleDarkMode, exportData } from './profile.js';
 import { initHealthData, renderHealthTab, openHealthSetup, closeHealthSetup, saveHealthSetup, openLogPeriodModal, closeLogPeriodModal, logPeriod, openEditHealthSettings, closeEditHealthSettings, saveHealthSettings, deletePeriodEntry } from './health.js';
 import { initNotifications, enableNotifications, renderNotifStatus, checkDueTasks, handleNotificationQueryParams, notificationStatus } from './notifications.js';
 import { renderTasks, openAddTaskModal, openEditTaskModal, closeTaskModal, saveTask, completeTaskWithRepeat, completeTask, snoozeTask } from './tasks.js';
 import { ensureStudy } from './study.js';
-import { renderSyllabus, renderSyllabusOverview, renderChapterList, toggleChapter, expandAllSubtopics, cycleSubtopicStatus, openStudyModal, openStudyModalForSelectedDate, closeStudyModal, saveStudySession, saveStudySettings, loadStudySettings, renderStudyStats, initSyllabusFilters, updateNavBadge } from './syllabusUI.js';
+import { invalidateSyllabusCache } from './syllabusUser.js';
+import {
+    renderSyllabus, renderSyllabusOverview, renderChapterList, toggleChapter, expandAllSubtopics, cycleSubtopicStatus,
+    openStudyModal, openStudyModalForSelectedDate, closeStudyModal, saveStudySession, saveStudySettings,
+    loadStudySettings, renderStudyStats, initSyllabusFilters, updateNavBadge,
+    toggleEditMode, openSyllabusEdit, closeSyllabusEditModal, saveSyllabusEdit,
+    deleteChapterNode, deleteTopicNode, deleteSubtopicNode, markChapterDone, markTopicDone, resetSyllabusDefault,
+    isEditMode
+} from './syllabusUI.js';
 import { vibrateLogin, vibrateTabChange } from './haptics.js';
 import { customAlert, customConfirm } from './modals.js';
 
@@ -28,27 +34,11 @@ window.login = login;
 window.logout = logout;
 window.deleteAccount = deleteAccount;
 window.renderCalendar = renderCalendar;
+window.openDayModal = openDayModal;
+window.closeDayModal = closeDayModal;
 window.changeMonth = changeMonth;
-window.openTagSelectionModal = openTagSelectionModal;
-window.closeTagSelectionModal = closeTagSelectionModal;
-window.saveTagSelection = saveTagSelection;
-window.renderTags = renderTags;
-window.openAddTagModal = openAddTagModal;
-window.closeAddTagModal = closeAddTagModal;
-window.saveNewTag = saveNewTag;
-window.openEditTagModal = openEditTagModal;
-window.closeEditTagModal = closeEditTagModal;
-window.saveEditTag = saveEditTag;
-window.deleteTag = deleteTag;
-window.tryCustomColor = tryCustomColor;
 window.updateStats = updateStats;
 window.setTrendPeriod = setTrendPeriod;
-window.tryPremiumFeature = tryPremiumFeature;
-window.openAddGoalModal = openAddGoalModal;
-window.closeAddGoalModal = closeAddGoalModal;
-window.saveGoal = saveGoal;
-window.updateGoals = updateGoals;
-window.deleteGoal = deleteGoal;
 window.changePassword = changePassword;
 window.toggleDarkMode = toggleDarkMode;
 window.exportData = exportData;
@@ -86,6 +76,17 @@ window.saveStudySession = saveStudySession;
 window.saveStudySettings = saveStudySettings;
 window.renderStudyStats = renderStudyStats;
 window.updateNavBadge = updateNavBadge;
+window.toggleEditMode = toggleEditMode;
+window.openSyllabusEdit = openSyllabusEdit;
+window.closeSyllabusEditModal = closeSyllabusEditModal;
+window.saveSyllabusEdit = saveSyllabusEdit;
+window.deleteChapterNode = deleteChapterNode;
+window.deleteTopicNode = deleteTopicNode;
+window.deleteSubtopicNode = deleteSubtopicNode;
+window.markChapterDone = markChapterDone;
+window.markTopicDone = markTopicDone;
+window.resetSyllabusDefault = resetSyllabusDefault;
+window.isEditMode = isEditMode;
 window.customAlert = customAlert;
 window.customConfirm = customConfirm;
 
@@ -155,6 +156,7 @@ window.closeEditPeriodEntry = closeEditPeriodEntry;
 // Initialize application
 function init() {
     loadData();
+    invalidateSyllabusCache();
     initAuthListeners();
 
     // JEE study suite: service worker, reminders, syllabus
@@ -207,10 +209,10 @@ export function showMainApp() {
     initHealthData();
 
     ensureStudy(appData.users[appData.currentUser]);
+    invalidateSyllabusCache();
     loadStudySettings();
 
     renderCalendar();
-    renderTags();
     renderHealthTab();
     renderSyllabus();
     renderTasks();
@@ -232,7 +234,7 @@ export function switchTab(tab) {
     // Get the clicked nav item and mark it active
     const navItems = document.querySelectorAll('.nav-item');
     navItems.forEach((item, index) => {
-        const tabName = ['calendar', 'syllabus', 'tasks', 'tags', 'stats', 'health', 'profile'][index];
+        const tabName = ['calendar', 'syllabus', 'tasks', 'stats', 'health', 'profile'][index];
         if (tabName === tab) {
             item.classList.add('active');
         }
@@ -240,7 +242,6 @@ export function switchTab(tab) {
 
     // Load specific content for each tab
     if (tab === 'stats') { updateStats(); renderStudyStats(); }
-    else if (tab === 'tags') renderTags();
     else if (tab === 'health') renderHealthTab();
     else if (tab === 'syllabus') renderSyllabus();
     else if (tab === 'tasks') { renderTasks(); renderNotifStatus(); }
@@ -258,11 +259,9 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'c') switchTab('calendar');
     if (e.key === 'y') switchTab('syllabus');
     if (e.key === 'k') switchTab('tasks');
-    if (e.key === 't') switchTab('tags');
     if (e.key === 's') switchTab('stats');
     if (e.key === 'h') switchTab('health');
     if (e.key === 'p') switchTab('profile');
-    if (e.key === 'n') openAddTagModal();
 });
 
 /* Initialize on page load */

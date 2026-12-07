@@ -7,8 +7,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <meta name="author" content="Samarth Magdum">
-    <meta name="description" content="Routlin is a routine tracking and analysis web app to log daily activities with tags, calendar-based entries, statistics, trends, goals, streaks, and health insights — helping you understand and improve your routine.">
-    <meta name="keywords" content="Routlin, routine tracker, habit tracker, daily activity tracker, routine analysis, productivity app, calendar tracker, statistics dashboard, activity trends, streak tracker, goals tracker, tag based tracking, web app, PWA, health tracking, period tracker, self improvement, time management">
+    <meta name="description" content="Routlin is a JEE (Main + Advanced) study tracker: the full Class 11 + 12 Physics, Chemistry and Maths syllabus broken into chapters, topics and sub-topics, study-hour logging, coverage analytics and task reminders that keep nagging until you finish.">
+    <meta name="keywords" content="Routlin, JEE tracker, JEE Main, JEE Advanced, syllabus tracker, study tracker, study hours, chapter-wise syllabus, subtopic tracking, task reminder, notification reminder, calendar tracker, statistics dashboard, streak tracker, PWA, health tracking, period tracker">
     <meta name="robots" content="index, follow">
 
     <meta name="theme-color" content="#3b82f6">
@@ -17,14 +17,14 @@
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://hackersm9.github.io/routlin">
     <meta property="og:title" content="Routlin - Routine Analysis & Daily Activity Tracking">
-    <meta property="og:description" content="Track your daily activities, organize them with tags, and view insights like distribution, trends, streaks, and goals with Routlin.">
+    <meta property="og:description" content="Track the full JEE Class 11 + 12 syllabus down to sub-topics, log study hours, and get reminders that keep nagging until your task is done.">
     <meta property="og:image" content="https://hackersm9.github.io/routlin/images/fav.ico">
 
     <!-- Twitter Card Meta Tags -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:url" content="https://hackersm9.github.io/routlin">
     <meta name="twitter:title" content="Routlin - Routine Analysis">
-    <meta name="twitter:description" content="Log activities with tags and analyze your routine with stats, trends, streaks, and goals using Routlin.">
+    <meta name="twitter:description" content="Track the full JEE Class 11 + 12 syllabus down to sub-topics, log study hours, and get reminders that keep nagging until your task is done.">
     <meta name="twitter:image" content="https://hackersm9.github.io/routlin/images/fav.ico">
 
     <!-- Schema.org markup -->
@@ -39,7 +39,7 @@
         "@type": "Person",
         "name": "Samarth Magdum"
       },
-      "description": "Routlin is a routine tracking and analysis web app to log daily activities with tags, calendar-based entries, statistics, trends, goals, streaks, and health insights.",
+      "description": "Routlin is a JEE (Main + Advanced) study tracker with the full Class 11 + 12 syllabus, study-hour logging and persistent task reminders.",
       "applicationCategory": "ProductivityApplication",
       "operatingSystem": "Web-based",
       "offers": {
@@ -160,18 +160,27 @@
             <div id="calendarDays" class="calendar-grid"></div>
         </div>
         
-        <div id="tagsTab" class="tab-content content-area">
-            <div class="flex justify-between items-center mb-6">
-                <h2 class="text-2xl font-bold">My Tags</h2>
-                <button id="addTagBtn" onclick="openAddTagModal()" class="btn btn-primary">+ Add Tag</button>
-            </div>
-            <div id="tagsList"></div>
-        </div>
-
         <div id="syllabusTab" class="tab-content content-area">
-            <h2 class="text-2xl font-bold mb-4">📚 JEE Syllabus</h2>
+            <div class="flex justify-between items-center mb-3 gap-2 flex-wrap">
+                <h2 class="text-2xl font-bold">📚 My Syllabus</h2>
+                <button id="editSyllabusBtn" class="btn btn-secondary" onclick="toggleEditMode()">✏️ Edit syllabus</button>
+            </div>
+
+            <div id="editModeBanner" class="edit-banner" style="display:none;">
+                ✏️ <strong>Editing mode</strong> — rename, add or delete chapters, topics and sub-topics. Changes save to your account automatically.
+            </div>
 
             <div id="syllabusOverview"></div>
+
+            <div class="stats-card mb-4 how-card">
+                <h3 class="font-semibold mb-2">👋 How this works</h3>
+                <ul class="how-list">
+                    <li><span class="how-step">1</span> Tap a <strong>chapter</strong> to open it and see its topics &amp; sub-topics.</li>
+                    <li><span class="how-step">2</span> Tap <strong>＋</strong> on a sub-topic to log what you studied and for how long.</li>
+                    <li><span class="how-step">3</span> Tap the <strong>coloured dot</strong> to move a sub-topic along: Not started → Learning → Practicing → Revising → Mastered.</li>
+                    <li><span class="how-step">4</span> Use <strong>✏️ Edit syllabus</strong> to add your own chapters/topics or rename anything.</li>
+                </ul>
+            </div>
 
             <div class="stats-card mb-4">
                 <h3 class="font-semibold mb-3">🎯 Target &amp; Settings</h3>
@@ -192,6 +201,7 @@
                         <button class="btn btn-primary w-full" onclick="saveStudySettings()">Save</button>
                     </div>
                 </div>
+                <button class="btn btn-secondary w-full mt-3 text-sm" onclick="resetSyllabusDefault()">↺ Reset syllabus to default JEE</button>
             </div>
 
             <div class="stats-card mb-4">
@@ -243,59 +253,43 @@
                     <option value="yearly">This Year</option>
                 </select>
             </div>
-            
+
             <div id="periodInfo" class="stats-card mb-4" style="background: #e0f2fe;">
                 <div class="text-sm font-semibold text-blue-900"></div>
             </div>
-            
+
             <div class="stats-card">
-                <h3 class="font-semibold mb-4">Distribution</h3>
+                <h3 class="font-semibold mb-4">Study time by subject</h3>
                 <div class="chart-container">
                     <canvas id="statsChart"></canvas>
                     <div id="statsNoData" style="display: none; width: 100%; text-align: center; color: #6b7280; position: absolute;">
                         <p class="text-lg mb-2">📊</p>
-                        No activities found for this period
+                        No study sessions found for this period
                     </div>
                 </div>
             </div>
-            
+
             <div id="statsDetails"></div>
-            
+
             <div class="stats-card">
-                <h3 class="font-semibold mb-4">Activity Trend 📈</h3>
+                <h3 class="font-semibold mb-4">Study Trend 📈</h3>
                 <div class="period-filter">
-                    <button class="period-btn active" onclick="setTrendPeriod('7days')">Past 7 Days</button>
-                    <button class="period-btn disabled" onclick="tryPremiumFeature('weekly')">
-                        Weekly
-                        <span class="premium-badge" style="margin-left: 4px; font-size: 8px;">PRO</span>
-                    </button>
-                    <button class="period-btn disabled" onclick="tryPremiumFeature('monthly')">
-                        Monthly
-                        <span class="premium-badge" style="margin-left: 4px; font-size: 8px;">PRO</span>
-                    </button>
-                    <button class="period-btn disabled" onclick="tryPremiumFeature('yearly')">
-                        Yearly
-                        <span class="premium-badge" style="margin-left: 4px; font-size: 8px;">PRO</span>
-                    </button>
+                    <button class="period-btn active" onclick="setTrendPeriod('7days')">7 Days</button>
+                    <button class="period-btn" onclick="setTrendPeriod('30days')">30 Days</button>
+                    <button class="period-btn" onclick="setTrendPeriod('365days')">Year</button>
                 </div>
                 <div class="chart-container" style="min-height: 300px;">
                     <canvas id="trendChart"></canvas>
                     <div id="trendNoData" style="display: none; width: 100%; text-align: center; color: #6b7280; position: absolute;">
                         <p class="text-lg mb-2">📈</p>
-                        No activity data for the past 7 days
+                        No study data yet for this period
                     </div>
                 </div>
             </div>
-            
+
             <div class="stats-card">
                 <h3 class="font-semibold mb-4">Streaks 🔥</h3>
                 <div id="streaksList"></div>
-            </div>
-            
-            <div class="stats-card">
-                <h3 class="font-semibold mb-4">Goals 🎯</h3>
-                <button onclick="openAddGoalModal()" class="btn btn-secondary mb-4">+ Add Goal</button>
-                <div id="goalsList"></div>
             </div>
         </div>
 
@@ -378,12 +372,6 @@
                 <span class="text-xs font-medium">Tasks</span>
                 <span id="navTaskBadge" class="nav-badge" style="display:none;"></span>
             </div>
-            <div class="nav-item" onclick="switchTab('tags')">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
-                </svg>
-                <span class="text-xs font-medium">Tags</span>
-            </div>
             <div class="nav-item" onclick="switchTab('stats')">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
@@ -406,124 +394,21 @@
     </div>
     
     <!-- MODALS (kept from index.html) -->
-    <div id="tagSelectionModal" class="modal">
+    <div id="dayModal" class="modal">
         <div class="modal-content">
             <div class="flex justify-between items-center mb-4">
-                <h3 class="text-xl font-bold">Select Tags for <span id="selectedDate"></span></h3>
-                <button onclick="closeTagSelectionModal()" class="text-2xl">&times;</button>
+                <h3 class="text-xl font-bold">📖 Study on <span id="selectedDate"></span></h3>
+                <button onclick="closeDayModal()" class="text-2xl">&times;</button>
             </div>
             <div class="day-study-section mb-4">
                 <div class="flex justify-between items-center mb-2">
-                    <h4 class="font-semibold text-sm">📖 Study sessions</h4>
+                    <h4 class="font-semibold text-sm">Study sessions</h4>
                     <button onclick="openStudyModalForSelectedDate()" class="btn btn-secondary text-sm py-1 px-2">+ Log study</button>
                 </div>
                 <div id="dayStudyList"></div>
             </div>
-            <h4 class="font-semibold text-sm mb-2">🏷️ Tags</h4>
-            <div id="tagCheckboxList" class="mb-4"></div>
             <div class="flex gap-2">
-                <button onclick="saveTagSelection()" class="btn btn-primary flex-1">Save</button>
-                <button onclick="closeTagSelectionModal()" class="btn btn-secondary">Cancel</button>
-            </div>
-        </div>
-    </div>
-    
-    <div id="addTagModal" class="modal">
-        <div class="modal-content">
-            <div class="flex justify-between items-center mb-4">
-                <h3 class="text-xl font-bold">Add New Tag</h3>
-                <button onclick="closeAddTagModal()" class="text-2xl">&times;</button>
-            </div>
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">Tag Name</label>
-                <input type="text" id="newTagName" class="w-full" placeholder="e.g., Physics, Exercise">
-            </div>
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">
-                    Color
-                    <span class="text-xs text-gray-500">(Choose from 10 unique colors)</span>
-                </label>
-                <div id="colorPicker" class="color-picker-container mb-3"></div>
-
-                <div class="custom-color-input disabled" id="customColorPicker" onclick="tryCustomColor()">
-                    <div class="flex items-center justify-center gap-2">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path>
-                        </svg>
-                        <span class="font-medium">Custom Color Picker</span>
-                        <span class="premium-badge">Premium</span>
-                    </div>
-                    <p class="text-xs text-gray-500 mt-1">Upgrade to create unlimited custom colors</p>
-                </div>
-            </div>
-            <div class="flex gap-2">
-                <button onclick="saveNewTag()" class="btn btn-primary flex-1">Add Tag</button>
-                <button onclick="closeAddTagModal()" class="btn btn-secondary">Cancel</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="editTagModal" class="modal">
-        <div class="modal-content">
-            <div class="flex justify-between items-center mb-4">
-                <h3 class="text-xl font-bold">Edit Tag</h3>
-                <button onclick="closeEditTagModal()" class="text-2xl">&times;</button>
-            </div>
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">Tag Name</label>
-                <input type="text" id="editTagName" class="w-full" placeholder="Tag name">
-            </div>
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">
-                    Color
-                    <span class="text-xs text-gray-500">(Colors already in use cannot be selected)</span>
-                </label>
-                <div id="editColorPicker" class="color-picker-container mb-3"></div>
-
-                <div class="custom-color-input disabled" id="editCustomColorPicker" onclick="tryCustomColor()">
-                    <div class="flex items-center justify-center gap-2">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path>
-                        </svg>
-                        <span class="font-medium">Custom Color Picker</span>
-                        <span class="premium-badge">Premium</span>
-                    </div>
-                    <p class="text-xs text-gray-500 mt-1">Upgrade to create unlimited custom colors</p>
-                </div>
-            </div>
-            <input type="hidden" id="editTagId">
-            <div class="flex gap-2">
-                <button onclick="saveEditTag()" class="btn btn-primary flex-1">Save Changes</button>
-                <button onclick="closeEditTagModal()" class="btn btn-secondary">Cancel</button>
-            </div>
-        </div>
-    </div>
-    
-    <div id="addGoalModal" class="modal">
-        <div class="modal-content">
-            <div class="flex justify-between items-center mb-4">
-                <h3 class="text-xl font-bold">Add Goal</h3>
-                <button onclick="closeAddGoalModal()" class="text-2xl">&times;</button>
-            </div>
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">Tag</label>
-                <select id="goalTagSelect" class="w-full"></select>
-            </div>
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">Target Count</label>
-                <input type="number" id="goalTargetCount" class="w-full" min="1" value="10">
-            </div>
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">Period</label>
-                <select id="goalPeriod" class="w-full">
-                    <option value="week">This Week</option>
-                    <option value="month">This Month</option>
-                    <option value="year">This Year</option>
-                </select>
-            </div>
-            <div class="flex gap-2">
-                <button onclick="saveGoal()" class="btn btn-primary flex-1">Add Goal</button>
-                <button onclick="closeAddGoalModal()" class="btn btn-secondary">Cancel</button>
+                <button onclick="closeDayModal()" class="btn btn-primary flex-1">Done</button>
             </div>
         </div>
     </div>
@@ -744,6 +629,37 @@
             <div class="flex gap-2">
                 <button onclick="saveStudySession()" class="btn btn-primary flex-1">Save Session</button>
                 <button onclick="closeStudyModal()" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="syllabusEditModal" class="modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold" id="syllabusEditTitle">Edit</h3>
+                <button onclick="closeSyllabusEditModal()" class="text-2xl">&times;</button>
+            </div>
+            <div class="mb-3" id="syllabusEditNameRow">
+                <label class="block text-sm font-medium mb-1" id="syllabusEditNameLabel">Name</label>
+                <input type="text" id="syllabusEditName" class="w-full" placeholder="Enter a name">
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3" id="syllabusEditMeta" style="display:none;">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Weightage (%)</label>
+                    <input type="number" id="syllabusEditWeight" class="w-full" min="0" max="20" step="0.5">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Advanced priority</label>
+                    <select id="syllabusEditAdv" class="w-full">
+                        <option value="high">🔥 High</option>
+                        <option value="med">📘 Medium</option>
+                        <option value="low">📗 Low</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="saveSyllabusEdit()" class="btn btn-primary flex-1">Save</button>
+                <button onclick="closeSyllabusEditModal()" class="btn btn-secondary">Cancel</button>
             </div>
         </div>
     </div>

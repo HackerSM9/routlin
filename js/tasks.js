@@ -6,7 +6,8 @@
 
 import { appData } from './config.js';
 import { saveData } from './data.js';
-import { SUBJECTS, getChapter, getSubject, getChapters } from './syllabus.js';
+import { SUBJECTS } from './syllabus.js';
+import { getChapter, getSubject, getChapters } from './syllabusUser.js';
 import { vibrateTabChange } from './haptics.js';
 import { customAlert, customConfirm } from './modals.js';
 
